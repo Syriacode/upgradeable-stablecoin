@@ -158,15 +158,3 @@ This is a learning project, not a production token. Before mainnet I'd want to c
   the reconciliation service planned as the next project.
 - `forge lint` reports two `reentrancy-events` warnings on the `MinterAllowanceSet` and `Blocklisted` emits. Neither
   function makes an external call, so they're treated as false positives.
-
-## How I used Claude Code
-
-### What I delegated
-
-### What I reviewed
-
-### A bug I caught
-
-### Something I changed by hand
-
-### What I'd do differently
