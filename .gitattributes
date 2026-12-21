@@ -1,0 +1,2 @@
+# Keep Solidity files LF on every OS, so `forge fmt --check` matches CI (overrides core.autocrlf).
+*.sol text eol=lf
