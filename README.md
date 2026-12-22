@@ -9,8 +9,44 @@ The on-chain core of a USDC-style stablecoin, written in Solidity with Foundry a
 - with **separated roles**, **capped minter allowances**, an **emergency pause**, and a **compliance blocklist**,
 - covered by unit, fuzz, invariant, and upgrade tests, plus a CI pipeline.
 
-Everything runs on a local test chain with play money. This was built step by step from [GUIDE.md](GUIDE.md), originally as Project 02 of my
+It runs on a local test chain and is [live on Base Sepolia](#live-deployment-base-sepolia-chain-84532), a public
+testnet. All the money is play money. This was built step by step from [GUIDE.md](GUIDE.md), originally as Project 02 of my
 [Mini-Blockchain](https://github.com/Syriacode/Mini-Blockchain) learning series.
+
+## Live deployment (Base Sepolia, chain 84532)
+
+| What | Address |
+|---|---|
+| **Proxy (use this)** | [`0x3532eaB8f960628d343f1d2FB29e618B8464f291`](https://sepolia.basescan.org/address/0x3532eaB8f960628d343f1d2FB29e618B8464f291) |
+| Implementation V1 | [`0x172cD7F9Bd62Bf80fae8bc446Dbb29e1434b5ee0`](https://sepolia.basescan.org/address/0x172cD7F9Bd62Bf80fae8bc446Dbb29e1434b5ee0) |
+| Implementation V2 (current) | [`0x940D73f135d52AcB2236EbC6aDDb5e26bc5d2b28`](https://sepolia.basescan.org/address/0x940D73f135d52AcB2236EbC6aDDb5e26bc5d2b28) |
+| Deployer / admin | [`0x9349685735f11ef3E9cA554F8E64A67C9461E7Bf`](https://sepolia.basescan.org/address/0x9349685735f11ef3E9cA554F8E64A67C9461E7Bf) |
+
+- Upgrade from V1 to V2: [`0x9dac7edb4acb0d01d37859660738574abf3eadf26dfbfd29eb3df6bf5fbed003`](https://sepolia.basescan.org/tx/0x9dac7edb4acb0d01d37859660738574abf3eadf26dfbfd29eb3df6bf5fbed003)
+- $250 mint, made before the upgrade: [`0xac79ed91b0a53f856ec1470d0c0afd02ee994ffc5252691ea45f02fd60167ae7`](https://sepolia.basescan.org/tx/0xac79ed91b0a53f856ec1470d0c0afd02ee994ffc5252691ea45f02fd60167ae7)
+
+The run records are in `broadcast/`. `Deploy.s.sol/84532/run-latest.json` is a second, unused deployment; the one above
+is in `run-1797959028654.json`.
+
+### How to check it yourself
+
+From the repo root (Git Bash syntax):
+
+```bash
+export PROXY=0x3532eaB8f960628d343f1d2FB29e618B8464f291
+export IMPL_V2=0x940D73f135d52AcB2236EbC6aDDb5e26bc5d2b28
+
+cast implementation $PROXY --rpc-url base-sepolia              # IMPL_V2
+cast call $PROXY "version()(string)" --rpc-url base-sepolia    # "2"
+
+# On-chain code vs. this repo's build: both lines print the same hash
+SELF=$(echo ${IMPL_V2#0x} | tr 'A-F' 'a-f')
+cast keccak $(cast code $IMPL_V2 --rpc-url base-sepolia | sed "s/$SELF/0000000000000000000000000000000000000000/g")
+cast keccak $(forge inspect StableCoinV2 deployedBytecode)
+```
+
+The `sed` is needed because `UUPSUpgradeable` stores the implementation's own address as an immutable, which is
+written into the code at deployment. The local build has zeros there.
 
 ## Roles
 
@@ -32,8 +68,12 @@ src/StableCoinV2.sol         practice upgrade target: V1 + version()
 test/Base.t.sol              shared setup: deploys via ERC1967Proxy, assigns every role
 test/StableCoin.t.sol        unit + fuzz tests
 test/Upgrade.t.sol           upgrade preserves state; only UPGRADER_ROLE may upgrade
+test/DeployScript.t.sol      runs the real deploy script
+test/UpgradeScript.t.sol     runs the real upgrade script
 test/invariant/              Handler + invariant tests for supply accounting
 script/Deploy.s.sol          deploys implementation + initialized proxy
+script/UpgradeToV2.s.sol     upgrades a proxy to V2 and checks the result
+GUIDE-live-deploy.md         step-by-step guide for the Base Sepolia deployment and upgrade
 UPGRADE_CHECKLIST.md         what a team checks before upgrading a live token
 ```
 
@@ -143,6 +183,8 @@ This is a learning project, not a production token. Before mainnet I'd want to c
   renounced or transferred in one step. `AccessControlDefaultAdminRulesUpgradeable` would add a two-step, delayed handover.
   In production, every role here would be held by a multisig or service key, with upgrades behind a timelock. None of
   that infrastructure is in this repo.
+- **One test wallet holds every role in use on the testnet** (admin, minter, upgrader). In production each would be a
+  separate multisig, and upgrades would go through a timelock.
 - **`setMinterAllowance` overwrites.** If the admin changes an allowance while the minter is minting, the minter can
   spend the old allowance and then receive the new one, the same race as ERC-20 `approve`. Increase/decrease functions
   or monitoring would address it.
